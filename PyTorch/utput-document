@@ -1,0 +1,17 @@
+--2025-06-10 19:25:23--  http://02_transforms_tutorial.ipynb/
+Resolving 02_transforms_tutorial.ipynb (02_transforms_tutorial.ipynb)... failed: Name or service not known.
+wget: unable to resolve host address ‘02_transforms_tutorial.ipynb’
+--2025-06-10 19:25:23--  https://docs.pytorch.org/tutorials/_downloads/9bdb71ef4a637dc36fb461904ccb7056/transforms_tutorial.ipynb
+Resolving docs.pytorch.org (docs.pytorch.org)... 185.199.109.153, 185.199.110.153, 185.199.108.153, ...
+Connecting to docs.pytorch.org (docs.pytorch.org)|185.199.109.153|:443... connected.
+HTTP request sent, awaiting response... 200 OK
+Length: 4432 (4.3K) [application/octet-stream]
+Saving to: ‘transforms_tutorial.ipynb’
+
+     0K ....                                                  100% 84.9M=0s
+
+2025-06-10 19:25:23 (84.9 MB/s) - ‘transforms_tutorial.ipynb’ saved [4432/4432]
+
+FINISHED --2025-06-10 19:25:23--
+Total wall clock time: 0.4s
+Downloaded: 1 files, 4.3K in 0s (84.9 MB/s)

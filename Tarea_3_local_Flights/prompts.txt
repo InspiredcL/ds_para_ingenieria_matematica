@@ -1,0 +1,86 @@
+quiero organizar un proyecto para predecir vuelos usando los datos de la bts, la tabla encuestion tiene los siguientes campos por categorías:
+
+------ Time Period ------
+"Year","Quarter","Month","DayofMonth","DayOfWeek","FlightDate",
+------ Airline ------
+"Reporting_Airline","DOT_ID_Reporting_Airline","IATA_CODE_Reporting_Airline","Tail_Number","Flight_Number_Reporting_Airline",
+------ Origin ------
+"OriginAirportID","OriginAirportSeqID","OriginCityMarketID","Origin","OriginCityName","OriginState","OriginStateFips","OriginStateName","OriginWac",
+------ Destination ------
+"DestAirportID","DestAirportSeqID","DestCityMarketID","Dest","DestCityName","DestState","DestStateFips","DestStateName","DestWac",
+------ Departure Performance ------
+"CRSDepTime","DepTime","DepDelay","DepDelayMinutes","DepDel15","DepartureDelayGroups","DepTimeBlk","TaxiOut","WheelsOff",
+------ Arrival Performance ------
+"WheelsOn","TaxiIn","CRSArrTime","ArrTime","ArrDelay","ArrDelayMinutes","ArrDel15","ArrivalDelayGroups","ArrTimeBlk",
+------ Cancellations and Diversions ------
+"Cancelled","CancellationCode","Diverted",
+------ Flight Summaries ------
+"CRSElapsedTime","ActualElapsedTime","AirTime","Flights","Distance","DistanceGroup",
+------ Cause of Delay ------
+"CarrierDelay","WeatherDelay","NASDelay","SecurityDelay","LateAircraftDelay",
+------ Gate Return Information at Origin Airport ------
+"FirstDepTime","TotalAddGTime","LongestAddGTime",
+------ Gate Return Information at Origin Airport ------
+"DivAirportLandings","DivReachedDest","DivActualElapsedTime","DivArrDelay","DivDistance","Div1Airport","Div1AirportID","Div1AirportSeqID","Div1WheelsOn","Div1TotalGTime","Div1LongestGTime","Div1WheelsOff","Div1TailNum","Div2Airport","Div2AirportID","Div2AirportSeqID","Div2WheelsOn","Div2TotalGTime","Div2LongestGTime","Div2WheelsOff","Div2TailNum","Div3Airport","Div3AirportID","Div3AirportSeqID","Div3WheelsOn","Div3TotalGTime","Div3LongestGTime","Div3WheelsOff","Div3TailNum","Div4Airport","Div4AirportID","Div4AirportSeqID","Div4WheelsOn","Div4TotalGTime","Div4LongestGTime","Div4WheelsOff","Div4TailNum","Div5Airport","Div5AirportID","Div5AirportSeqID","Div5WheelsOn","Div5TotalGTime","Div5LongestGTime","Div5WheelsOff","Div5TailNum",
+
+el problema es que una restricción de mi proyecto es el tamaño del dataset menor a 500 mb cada mes pesa aproximadamente 260mb entonces me recomendaron usar 3 meses en total y dejar 2 para entrenamiento y 1 para prueba entonces quiero aplicar un modelo de ensamble y otro que aun no decido, como podria ajustar la logiac para los comentarios sobre laeleccion de este dataset tan pequeño?
+
+El esquema general es:
+
+Exploración de Datos (EDA)
+Limpieza y preprocesamiento
+Modelado y evaluación
+- Debe tener Métricas y Visualizaciones
+Conclusiones claras y justificadas
+
+
+
+# Define features
+num_features = [
+    "dep_delay",
+    "distance",
+    "dep_airport_lat",
+    "dep_airport_lon",
+    "arr_airport_lat",
+    "arr_airport_lon",
+]
+
+onehot_features = ["origin", "dest", "carrier", "dep_hour"]
+binary_features = ["is_weekday"]
+
+=== Importancia SHAP agrupada ===
+dep_delay: 2.5989
+dep_hour: 0.2092
+carrier: 0.0964
+dep_airport_lon: 0.0581
+dest: 0.0289
+arr_airport_lat: 0.0285
+distance: 0.0226
+is_weekday: 0.0116
+arr_airport_lon: 0.0089
+origin: 0.0069
+dep_airport_lat: 0.0007
+
+Logistic Regression Classifier
+Baseline Accuracy:  0.871
+Baseline Precision: 0.956
+Baseline Recall:    0.872
+Baseline F1-Score:  0.912
+Baseline ROC-AUC:   0.939
+
+XGBoost Classifier
+Accuracy:  0.881
+Precision: 0.955
+Recall:    0.887
+F1-Score:  0.919
+ROC-AUC:   0.939
+
+
+CatBoost Classifier
+Accuracy:  0.921
+Precision: 0.938
+Recall:    0.960
+F1-Score:  0.949
+ROC-AUC:   0.926
+
+el archivo slides_quarto es una prresentacion de quarto en formato .qmd en base a la informacion y comentarios del archivo flights modifica la prerrsentacion para que represente la informacion entergada por flights como restrriccion la presentacion debe ser de maximo 15min por eso no es conveniente mencionar todoen detalle

@@ -1,0 +1,340 @@
+---
+lang: es
+title: "Predicción de Retrasos de Vuelos: Un Enfoque de Modelado para la Puntualidad Operacional"
+title-slide-attributes:
+  data-background-image: background.png
+  data-background-opacity: "0.75"
+subtitle: "Análisis Detallado y Estrategias Predictivas"
+author: "Manuel Muñoz Reyes"
+# background-image: "background_1024_651.png"
+format:
+  revealjs:
+    # background-image: background.png
+    # background-opacity: "0.1"
+    theme: sky
+    # beige#blood#dark#default#dracula#league#moon#night#serif#simple#sky#solarized
+    slide-number: true
+    # date: "15-07-2025"
+    show-slide-number: all
+    width: 1600
+    height: 900
+    footer: "Predicción de Retrasos de Vuelos"
+    logo: "./usach_s2.png"
+# editor:
+  # render-on-save: true
+---
+
+## Resumen
+
+### El Desafío de la Puntualidad Aérea
+
+::: incremental
+-   **Objetivo Principal**
+-   **Momento Clave de Predicción**
+-   **Umbral de Clasificación**
+-   **Adquisición y Preprocesamiento de Datos**
+-   **Análisis Exploratorio de Datos**
+-   **Modelado y Evaluación**
+-   **Interpretación del Modelo**
+-   **Conclusiones y Recomendaciones**
+:::
+
+------------------------------------------------------------------------
+
+## 1. Introducción al Problema
+
+<!-- ::::: {.incremental} -->
+
+::::: columns
+::: {.column width="50%"}
+### Contexto y Relevancia
+
+-   El transporte aéreo es un sector complejo donde la puntualidad es crítica para la eficiencia y la satisfacción del cliente.
+-   Este proyecto busca una solución de aprendizaje automático para una gestión proactiva.
+:::
+
+::: {.column width="50%"}
+### Definición de "Vuelo a Tiempo"
+
+-   **Umbral de 15 minutos:** Alineado con estándares de la industria (ej. Departamento de Transporte de EE. UU.).
+    -   Evita clasificar como "tarde" vuelos con demoras mínimas.
+    -   Equilibrio entre estrictez operativa y viabilidad del modelo.
+:::
+:::::
+
+<!-- ::::: -->
+
+------------------------------------------------------------------------
+
+### Momento de Predicción Estratégico
+
+::: incremental
+-   **"Justo después del rodaje":** Se aprovecha la información más reciente sin caer en "fuga de datos".
+    -   Datos disponibles: fecha, aerolínea, aeropuertos, distancia, hora de salida programada y real, retraso de salida.
+    -   Datos NO disponibles: tiempo de rodaje (`TaxiOut`), hora de despegue (`WheelsOff`).
+:::
+
+## 2. Adquisición y Preprocesamiento de Datos
+
+### Fuente de Datos y Estrategia de División
+
+-   **Origen:** Sitio web oficial de la Oficina de Estadísticas de Transporte (BTS) de EE. UU.
+-   **Reproducibilidad:** Scripts para la descarga de vuelos y aeropuertos.
+-   **División Temporal:**
+    -   **Entrenamiento:** Datos de junio y julio de 2024.
+    -   **Prueba:** Datos de agosto de 2024.
+    -   Simula un escenario real de predicción sobre datos futuros.
+
+------------------------------------------------------------------------
+
+### Justificación de la Selección de Columnas
+
+-   **Dataset Original:** Más de 100 columnas.
+-   **Principios de Selección (19 columnas):**
+    1.  **Disponibilidad al momento de la predicción:** Evitar "fuga de datos".
+    2.  **Relevancia directa:** Contribución significativa a la predicción de puntualidad.
+-   **Categorías de Columnas:**
+    -   **Conocidas de antemano:** `FL_DATE`, `UNIQUE_CARRIER`, `ORIGIN`, `DEST`,`CRSDepTime`, `CRSArrTime`, `DISTANCE`.
+    -   **Conocidas al rodaje:** `DEP_TIME`, `DEP_DELAY`, `CANCELLED`, `DIVERTED`.
+    -   **Solo para etiqueta/EDA (no predictivas):** `TAXI_OUT`, `WHEELS_OFF`, `WHEELS_ON`, `TAXI_IN`, `ARR_TIME`, `ARR_DELAY`.
+-   **Columnas Descartadas:** Todas las "Causas de Retraso" (ej. `WeatherDelay`) para evitar fuga de datos.
+
+------------------------------------------------------------------------
+
+### Limpieza y Normalización Temporal
+
+-   **Conversión de Tipos de Datos:**
+    -   `FL_DATE` a `datetime`.
+    -   Numéricas (`DEP_DELAY`, `ARR_DELAY`, `DISTANCE`, etc.) a `float`.
+    -   Binarias (`CANCELLED`, `DIVERTED`) a `boolean`.
+-   **Normalización a UTC:** Crucial para manejar diferencias de zonas horarias.
+    -   Determinación de `TIMEZONE` por aeropuerto (latitud/longitud).
+    -   Fusión de datos de aeropuertos con vuelos.
+    -   Creación de `datetime` locales y conversión a UTC.
+    -   Corrección para vuelos que cruzan la medianoche.
+
+------------------------------------------------------------------------
+
+## 3. Análisis Exploratorio de Datos (EDA)
+
+### Perfilado General y Distribución de la Variable Objetivo
+
+-   **`yprofiling`:** Identificó datos faltantes (vuelos cancelados/desviados) y alta cardinalidad en aeropuertos (\>300 valores únicos).
+    -   La codificación *one-hot* de aeropuertos fue manejable y no comprometió el rendimiento.
+-   **Distribución de `ARR_DELAY` y `DEP_DELAY`:**
+    -   Mayoría de vuelos a tiempo o con ligero adelanto.
+    -   "Cola derecha" pronunciada: presencia de retrasos significativos.
+    -   Adelantos notables (ej. `ARR_DELAY` \> 70 min).
+    -   Gran número de vuelos con 0 minutos de retraso.
+
+------------------------------------------------------------------------
+
+### Justificación del Umbral de 15 Minutos
+
+-   El umbral de 15 minutos para "a tiempo" equilibra la definición operativa con la proporción de vuelos clasificados como puntuales.
+
+| Umbral de retraso en llegada (minutos) | Fracción de vuelos retrasados |
+|:---------------------------------------|:------------------------------|
+| 0                                      | 42.62%                        |
+| 5                                      | 34.00%                        |
+| 10                                     | 28.53%                        |
+| 15                                     | 25.40%                        |
+| 30                                     | 18.06%                        |
+| 60                                     | 11.23%                        |
+
+------------------------------------------------------------------------
+
+### Análisis por Aeropuerto de Origen
+
+-   **Variabilidad:** Grandes aeropuertos (ATL, DFW, DEN, ORD) muestran retrasos promedio significativos y alta dispersión.
+    -   Ej: DFW con 24.6 min de retraso en salida y 19.2 min en llegada.
+-   **Correlación `DEP_DELAY` y `ARR_DELAY`:** Fuerte correlación; aeropuertos con más retrasos en salida tienden a tener más retrasos en llegada.
+
+------------------------------------------------------------------------
+
+## Grandes Aeropuertos {.smaller}
+
+| ORIGIN | avg_dep_delay | std_dep_delay | avg_arr_delay | std_arr_delay | avg_taxi_out | num_flights |
+|:----------|:----------|:----------|:----------|:----------|:----------|:----------|
+| ATL | 17.89 | 58.91 | 13.74 | 60.82 | 17.16 | 86412 |
+| DFW | 24.60 | 66.77 | 19.19 | 68.34 | 19.71 | 83082 |
+| DEN | 18.05 | 52.59 | 13.37 | 53.71 | 18.17 | 82150 |
+| ORD | 23.00 | 66.89 | 18.84 | 68.92 | 24.79 | 72618 |
+| CLT | 30.51 | 76.88 | 25.89 | 78.37 | 21.83 | 55101 |
+| LAX | 13.07 | 52.41 | 8.41 | 54.29 | 18.89 | 50526 |
+| LAS | 18.55 | 57.69 | 13.01 | 59.19 | 18.78 | 46997 |
+| SEA | 12.82 | 44.54 | 9.10 | 46.17 | 21.98 | 46782 |
+| PHX | 15.23 | 55.72 | 11.13 | 56.94 | 15.52 | 45872 |
+| LGA | 19.05 | 68.20 | 12.39 | 72.32 | 26.07 | 39534 |
+
+
+---
+
+
+### Patrones Temporales de Retraso {.smaller}
+
+::: {.columns}
+
+::: {.column width="50%"}
+-   **Hora del Día:**
+    - Retrasos muy altos en la madrugada (0–4 AM), posiblemente influenciados por vuelos nocturnos con grandes demoras o pocos vuelos con retrasos extremos.
+    - Retrasos negativos (anticipados) en la mañana (5–9 AM), indicando que algunos vuelos llegan antes de lo programado.
+    - Retrasos crecientes hacia la tarde-noche, reflejando acumulación gradual de demoras en el horario de mayor actividad.
+:::
+
+::: {.column width="50%"}
+![](salida_quarto/gráficos/hora_retraso.png)
+:::
+
+:::
+
+
+------------------------------------------------------------------------
+
+- **Día de la Semana:**
+  - Menor incidencia de retrasos: **Martes y Miércoles**, con retrasos promedio de salida cercanos a 15.9 minutos y de llegada alrededor de 11 minutos.
+  - Mayor frecuencia de demoras: **Domingo, Viernes y Lunes**, con retrasos promedio de salida entre 19 y 22 minutos y de llegada entre 14.5 y 17 minutos.
+  - Los días intermedios (Jueves y Sábado) presentan retrasos moderados.
+
+| Día de la Semana | Retraso Promedio de Salida (minutos) | Retraso Promedio de Llegada (minutos) |
+|:-----------------|:------------------------------------:|:-------------------------------------:|
+| Lunes            | 19.3                                 | 14.5                                 |
+| Martes           | 15.9                                 | 10.9                                 |
+| Miércoles        | 15.7                                 | 11.2                                 |
+| Jueves           | 16.7                                 | 12.5                                 |
+| Viernes          | 21.0                                 | 16.8                                 |
+| Sábado           | 17.0                                 | 11.3                                 |
+| Domingo          | 21.8                                 | 17.2                                 |
+
+
+------------------------------------------------------------------------
+
+## 4. Modelado y Evaluación
+
+### División de Datos y Manejo del Desbalance de Clases {.smaller}
+
+-   **Estrategia de División:** Temporal.
+    -   **Entrenamiento:** Junio y julio de 2024.
+    -   **Prueba:** Agosto de 2024.
+-   **Desbalance de Clases:** Moderado.
+    -   Clase minoritaria ("retrasados", `ontime=0`): \~27.30% en entrenamiento, \~23.47% en prueba.
+    -   No se usaron técnicas de remuestreo complejas (ej. SMOTE).
+    -   **`scale_pos_weight`:** Calculado en \~0.38 para ponderar la clase minoritaria en modelos que lo soporten.
+
+---
+
+| Clase (`ontime`) | Proporción en Conjunto de Entrenamiento | Proporción en Conjunto de Prueba |
+|:-----------------|:----------------------------|:------------------------|
+| 1 (A tiempo) | 72.70% | 76.53% |
+| 0 (Retrasado) | 27.30% | 23.47% |
+
+---
+
+### Selección y Preprocesamiento de Características
+
+-   **Características Numéricas:** `dep_delay`, `distance`, `dep_airport_lat`, `dep_airport_lon`, `arr_airport_lat`, `arr_airport_lon`.
+    -   **Escalado:** `RobustScaler` (resistente a valores atípicos).
+-   **Características Categóricas (One-Hot Encoded):** `origin`, `dest`, `carrier`, `dep_hour`.
+-   **Características Binarias:** `is_weekday`.
+
+---
+
+### Modelos Evaluados y Métricas de Rendimiento {.smaller}
+
+-   **Métrica Principal:** F1-score con un umbral de clasificación del 0.7 (`f1_with_threshold`).
+-   **Validación Cruzada:** `TimeSeriesSplit(n_splits=3)` para preservar el orden temporal.
+-   **Modelos:**
+    -   **Regresión Logística (Línea Base):**
+        -   Mejores parámetros: `C=0.01`, `penalty=L1`, `solver=liblinear`.
+        -   Rendimiento: Accuracy 0.871, Precision 0.956, Recall 0.872, F1-Score 0.912, ROC-AUC 0.939.
+        -   Buen desempeño general, alta precisión y exhaustividad.
+
+---
+
+-   **Modelos:**
+    -   **XGBoost:**
+        -   Mejores parámetros: `colsample_bytree: 0.8`, `learning_rate: 0.1`, `max_depth: 3`, `min_child_weight: 3`, `n_estimators: 100`, `subsample: 1.0`.
+        -   Rendimiento: Accuracy 0.881, Precision 0.955, Recall 0.887, F1-Score 0.919, ROC-AUC 0.939.
+        -   Ligera mejora sobre Regresión Logística.
+    -   **CatBoost:**
+        -   Parámetros por defecto.
+        -   Rendimiento: Accuracy 0.921, Precision 0.938, Recall 0.960, F1-Score 0.949, ROC-AUC 0.926.
+        -   **Mejor rendimiento general**, destacando en exhaustividad y F1-Score.
+
+------------------------------------------------------------------------
+
+### Comparación Consolidada de Métricas
+
+| Modelo              | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
+|:--------------------|:---------|:----------|:-------|:---------|:--------|
+| Regresión Logística | 0.871    | 0.956     | 0.872  | 0.912    | 0.939   |
+| XGBoost             | 0.881    | 0.955     | 0.887  | 0.919    | 0.939   |
+| CatBoost            | 0.921    | 0.938     | 0.960  | 0.949    | 0.926   |
+
+-   **CatBoost es el modelo recomendado** por su superior F1-Score y alta exhaustividad, crucial para identificar vuelos a tiempo de manera fiable.
+
+------------------------------------------------------------------------
+
+::: {layout="[[50,50],[50,50]]"}
+
+![](salida_quarto/gráficos/logreg_conf_mat.png)
+
+Matriz de confusión del modelo base versus modelos de ensamble XGBoost y CatBoost
+
+![](salida_quarto/gráficos/xgb_conf_mat.png)
+
+![](salida_quarto/gráficos/catb_conf_mat.png)
+
+:::
+
+---
+
+## 5. Interpretación del Modelo (SHAP Values)
+
+### Entendiendo las Predicciones
+
+-   **Herramienta:** Valores SHAP (SHapley Additive exPlanations).
+    -   Proporciona una comprensión profunda de la contribución de cada característica a las predicciones.
+    -   Va más allá de la importancia agregada, atribuyendo la contribución a una predicción específica.
+-   **Característica Más Influyente:** `dep_delay` (retraso en la salida).
+    -   Intuitivamente coherente: un retraso en salida impacta directamente la llegada.
+-   **Otras Características Clave:** `dep_hour` (hora de salida), `distance` (distancia del vuelo), `origin` (aeropuerto de origen), `dest` (aeropuerto de destino), `carrier` (aerolínea).
+-   **Conocimientos Accionables:** Permite entender cómo el impacto de un retraso de salida puede amplificarse por la hora del día (ej. horas pico de congestión).
+
+---
+
+![](salida_quarto/gráficos/shap.png)
+
+---
+
+## 6. Conclusiones y Recomendaciones
+
+### Conclusiones Clave
+
+-   Se desarrolló un modelo predictivo robusto para la puntualidad de vuelos.
+-   El EDA reveló patrones temporales y el impacto de aeropuertos de alto volumen.
+-   **CatBoost** demostró ser el modelo de mejor rendimiento, especialmente en exhaustividad y F1-Score.
+-   La predicción temprana permite decisiones proactivas: optimización de recursos, gestión de conexiones, comunicación a pasajeros.
+
+---
+
+### Recomendaciones Futuras
+
+-   **Incorporación de Datos Externos:**
+    -   Condiciones meteorológicas en origen/destino.
+    -   Datos de congestión del control de tráfico aéreo.
+    -   Información sobre eventos especiales o interrupciones.
+-   **Exploración de Modelos Más Complejos:**
+    -   Arquitecturas de aprendizaje profundo (ej. Redes Neuronales Recurrentes, Transformers).
+-   **Análisis Detallado de Errores:**
+    -   Identificar causas raíz de falsos positivos y falsos negativos.
+-   **Diseño de Arquitectura de Despliegue en Tiempo Real:**
+    -   Permitir inferencia continua del modelo en producción.
+-   **Cuantificación del Impacto Económico:**
+    -   Evaluar beneficios tangibles (reducción de combustible, compensaciones, mejora de reputación).
+
+------------------------------------------------------------------------
+
+## ¡Gracias!
+
+### Preguntas y Comentarios
