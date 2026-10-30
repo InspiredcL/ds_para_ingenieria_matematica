@@ -1,0 +1,28 @@
+# Virtual environments
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Large data directories
+data/
+**/data/
+
+# Model weights / checkpoints
+*.pt
+*.pth
+*.pkl
+*.joblib
+*.h5
+
+# Profiling reports
+*.html
+!Clases/SWEETVIZ_REPORT.html
+
+# Antigravity CLI and backup files
+.antigravity/
+.antigravitycli/
+backups/
+**/backups/
+PROMPT_HISTORY.md
